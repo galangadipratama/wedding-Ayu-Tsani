@@ -13,9 +13,6 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;0,700;1,400;1,600&family=Great+Vibes&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
 
-    <!-- Tone.js sebagai cadangan melodi instrumental lembut jika file musik.mp3 belum diunggah -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
-
     <!-- Konfigurasi Tema & Font Tailwind -->
     <script>
         if (typeof tailwind !== 'undefined') {
@@ -635,8 +632,11 @@
     <!-- FILE AUDIO MP3 PILIHAN ANDA (LETAKKAN musik.mp3 SEJAJAR index.html)   -->
     <!-- ===================================================================== -->
     <audio id="bg-music" loop preload="auto">
-        <source src="musik.mp3" type="audio/mpeg">
-        <source src="Musik.mp3" type="audio/mpeg">
+        <source src="./musik.mp3" type="audio/mpeg">
+        <source src="./Musik.mp3" type="audio/mpeg">
+        <source src="./musik.mp3.mp3" type="audio/mpeg">
+        <source src="./musik.m4a" type="audio/mp4">
+        <source src="./audio/musik.mp3" type="audio/mpeg">
     </audio>
 
     <!-- ===================================================================== -->
@@ -696,99 +696,37 @@
             }
 
             // -----------------------------------------------------------------
-            // 4. MUSIK LATAR: PRIORITAS musik.mp3, CADANGAN OTOMATIS TONE.JS
+            // 4. MUSIK LATAR (MEMUTAR FILE MP3/M4A PILIHAN ANDA)
             // -----------------------------------------------------------------
             let isMusicPlaying = false;
-            let mp3LoadFailed = false;
-            let synth = null;
-            let melodyLoop = null;
 
             if (bgMusic) {
-                const sources = bgMusic.querySelectorAll('source');
-                const lastSource = sources[sources.length - 1];
-                if (lastSource) {
-                    lastSource.addEventListener('error', () => {
-                        mp3LoadFailed = true;
-                    });
-                }
-            }
-
-            async function startFallbackToneMusic() {
-                if (typeof Tone === 'undefined') return;
-                try {
-                    await Tone.start();
-
-                    if (!synth) {
-                        const reverb = new Tone.Reverb({ decay: 4.5, wet: 0.45 }).toDestination();
-                        synth = new Tone.PolySynth(Tone.Synth, {
-                            oscillator: { type: 'sine' },
-                            envelope: { attack: 0.08, decay: 0.6, sustain: 0.25, release: 2.2 }
-                        }).connect(reverb);
-                        synth.volume.value = -14;
-
-                        const notes = [
-                            'F4', 'A4', 'C5', 'E5', 'C5', 'A4',
-                            'D4', 'F4', 'A4', 'C5', 'A4', 'F4',
-                            'Bb3', 'D4', 'F4', 'A4', 'F4', 'D4',
-                            'C4', 'E4', 'G4', 'Bb4', 'G4', 'E4'
-                        ];
-                        let step = 0;
-
-                        melodyLoop = new Tone.Loop((time) => {
-                            const note = notes[step % notes.length];
-                            synth.triggerAttackRelease(note, '2n', time);
-                            step++;
-                        }, '4n');
-
-                        Tone.Transport.bpm.value = 68;
+                bgMusic.addEventListener('error', () => {
+                    if (bgMusic.networkState === HTMLMediaElement.NETWORK_NO_SOURCE) {
+                        showToast('File musik.mp3 belum ditemukan di GitHub.');
                     }
-
-                    melodyLoop.start(0);
-                    Tone.Transport.start();
-                    isMusicPlaying = true;
-                    if (musicIcon) musicIcon.classList.remove('spin-paused');
-                } catch (err) {
-                    console.warn('Audio cadangan tidak dapat diputar:', err);
-                }
+                }, true);
             }
 
             async function startAmbientMusic() {
-                if (bgMusic && !mp3LoadFailed) {
-                    try {
-                        await bgMusic.play();
-                        isMusicPlaying = true;
-                        if (musicIcon) musicIcon.classList.remove('spin-paused');
-                        return;
-                    } catch (err) {
-                        // Jika file MP3 belum siap/tidak ditemukan, coba cek error-nya
-                        if (bgMusic.networkState === HTMLMediaElement.NETWORK_NO_SOURCE) {
-                            mp3LoadFailed = true;
-                            showToast('File musik.mp3 belum ditemukan, memutar musik bawaan');
-                        } else {
-                            console.warn('Pemutaran MP3 tertunda:', err);
-                            return;
-                        }
-                    }
+                if (!bgMusic) return;
+                try {
+                    await bgMusic.play();
+                    isMusicPlaying = true;
+                    if (musicIcon) musicIcon.classList.remove('spin-paused');
+                } catch (err) {
+                    isMusicPlaying = false;
+                    if (musicIcon) musicIcon.classList.add('spin-paused');
+                    console.warn('Gagal memutar audio:', err);
+                    showToast('Audio belum terbaca. Cek nama file "musik.mp3" di GitHub.');
                 }
-                await startFallbackToneMusic();
             }
 
             function stopAmbientMusic() {
-                if (bgMusic && !bgMusic.paused) {
-                    bgMusic.pause();
-                    isMusicPlaying = false;
-                    if (musicIcon) musicIcon.classList.add('spin-paused');
-                    return;
-                }
-                if (typeof Tone !== 'undefined') {
-                    try {
-                        Tone.Transport.pause();
-                        isMusicPlaying = false;
-                        if (musicIcon) musicIcon.classList.add('spin-paused');
-                    } catch (err) {
-                        console.warn('Gagal menghentikan musik:', err);
-                    }
-                }
+                if (!bgMusic) return;
+                bgMusic.pause();
+                isMusicPlaying = false;
+                if (musicIcon) musicIcon.classList.add('spin-paused');
             }
 
             if (musicBtn) {
